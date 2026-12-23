@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dalat Star Hotel PMS — Quản lý Khách sạn</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area { position: fixed; left: 0; top: 0; width: 80mm; padding: 8px; }
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+  <!-- Màn hình đăng nhập -->
+  <div id="login-overlay" class="fixed inset-0 z-50 bg-[#0d3b2f] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 space-y-5">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#059669] flex items-center justify-center mx-auto text-xl font-bold">
+          <i class="fa-solid fa-hotel"></i>
+        </div>
+        <h1 class="text-xl font-bold text-slate-900">Dalat Star Hotel PMS</h1>
+        <p class="text-xs text-slate-500">Đăng nhập hệ thống quản lý khách sạn</p>
+      </div>
+      <form onsubmit="submitLogin(event)" class="space-y-3.5 text-sm">
+        <div>
+          <label class="block text-slate-600 mb-1">Tài khoản hoặc Email</label>
+          <input name="username" required autocomplete="username" placeholder="admin" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Mật khẩu</label>
+          <input name="password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl font-semibold transition">
+          Đăng nhập
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#0d3b2f] text-white flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <div class="p-4 border-b border-emerald-800/70 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600/40 border border-emerald-400/30 flex items-center justify-center text-amber-300">
+            <i class="fa-solid fa-crown"></i>
+          </div>
+          <div>
+            <p class="font-bold text-sm leading-tight">Dalat Star PMS</p>
+            <p class="text-[11px] text-emerald-200/80 flex items-center gap-1.5">
+              <span id="sidebar-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="sidebar-status-text">Đang kết nối...</span>
+            </p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-emerald-200 hover:text-white p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav id="main-nav" class="flex-1 overflow-y-auto p-3 space-y-1">
+        <p data-group="ops" class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Vận hành</p>
+        <button data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-chart-line w-4 text-center"></i><span>Tổng quan</span>
+        </button>
+        <button data-tab="rooms" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-bed w-4 text-center"></i><span>Sơ đồ phòng</span>
+        </button>
+        <button data-tab="bookings" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-calendar-check w-4 text-center"></i><span>Đặt phòng trước</span>
+        </button>
+        <button data-tab="guests" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-users w-4 text-center"></i><span>Khách hàng</span>
+        </button>
+
+        <p data-group="fin" class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Tài chính & Kho</p>
+        <button data-tab="services" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-martini-glass-citrus w-4 text-center"></i><span>Dịch vụ & Minibar</span>
+        </button>
+        <button data-tab="inventory" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <span class="flex items-center gap-3"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Quản lý tồn kho</span></span>
+          <span id="nav-inv-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button data-tab="cashflow" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-wallet w-4 text-center"></i><span>Sổ quỹ Thu - Chi</span>
+        </button>
+        <button data-tab="reports" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i><span>Hóa đơn & Báo cáo</span>
+        </button>
+
+        <p data-group="sys" class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Hệ thống</p>
+        <button data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-gear w-4 text-center"></i><span>Phòng & Cài đặt</span>
+        </button>
+        <button data-tab="staff" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-user-shield w-4 text-center"></i><span>Nhân viên & Phân quyền</span>
+        </button>
+        <button data-tab="ai-chatbot" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-100 hover:bg-emerald-800/60">
+          <i class="fa-solid fa-robot w-4 text-center"></i><span>Cấu hình Chatbox AI</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 truncate">Tổng quan</h2>
+            <p id="current-clock" class="text-[11px] text-slate-500 truncate"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div id="fb-badge" class="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span><span>Đang kết nối</span>
+          </div>
+          <button onclick="openCashflowModal('out')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold">
+            <i class="fa-solid fa-minus mr-1"></i>Phiếu Chi
+          </button>
+          <button onclick="openCurrentUserMenu()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5">
+            <i class="fa-solid fa-user-circle text-[#059669]"></i>
+            <span id="current-user-label" class="max-w-[160px] truncate">Tài khoản</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-6 space-y-6">
+        <!-- 1. DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Doanh thu hôm nay</p>
+              <p id="kpi-today-rev" class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">0 đ</p>
+              <p id="kpi-today-inv" class="text-xs text-slate-400 mt-1">0 hóa đơn</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Công suất phòng</p>
+              <p id="kpi-occupancy" class="text-xl font-bold text-blue-700 mt-1 tabular-nums">0%</p>
+              <p id="kpi-occupancy-sub" class="text-xs text-slate-400 mt-1">0 / 0 phòng</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Tồn quỹ (Thu - Chi)</p>
+              <p id="kpi-cash-balance" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0 đ</p>
+              <p id="kpi-available-sub" class="text-xs text-slate-400 mt-1">0 trống</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Đặt trước chờ nhận</p>
+              <p id="kpi-pending-bookings" class="text-xl font-bold text-amber-600 mt-1 tabular-nums">0</p>
+              <p id="kpi-low-stock-sub" class="text-xs text-emerald-600 mt-1">Tồn kho ổn định</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <div class="xl:col-span-2 bg-white p-4 rounded-2xl border border-slate-200/80">
+              <h3 class="text-sm font-bold text-slate-800 mb-3">Doanh thu 7 ngày gần nhất</h3>
+              <div class="h-64"><canvas id="revenueChart"></canvas></div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <h3 class="text-sm font-bold text-slate-800 mb-3">Trạng thái phòng</h3>
+              <div class="h-64"><canvas id="statusChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-800">Hóa đơn gần đây</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Mã HĐ</th>
+                    <th class="px-4 py-2.5">Phòng</th>
+                    <th class="px-4 py-2.5">Khách hàng</th>
+                    <th class="px-4 py-2.5">Thanh toán</th>
+                    <th class="px-4 py-2.5 text-right">Tổng tiền</th>
+                    <th class="px-4 py-2.5">Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-invoices-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ROOMS -->
+        <section id="tab-rooms" class="tab-panel hidden space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-filter="all" onclick="filterRooms('all')" class="room-filter-btn px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-semibold ring-2 ring-offset-1 ring-slate-400">Tất cả <span id="cnt-room-all">(0)</span></button>
+            <button data-filter="available" onclick="filterRooms('available')" class="room-filter-btn px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-semibold">Trống sạch <span id="cnt-room-available">(0)</span></button>
+            <button data-filter="occupied" onclick="filterRooms('occupied')" class="room-filter-btn px-3 py-1.5 rounded-xl bg-blue-100 text-blue-800 text-xs font-semibold">Đang ở <span id="cnt-room-occupied">(0)</span></button>
+            <button data-filter="dirty" onclick="filterRooms('dirty')" class="room-filter-btn px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-semibold">Cần dọn <span id="cnt-room-dirty">(0)</span></button>
+            <button data-filter="maintenance" onclick="filterRooms('maintenance')" class="room-filter-btn px-3 py-1.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold">Bảo trì <span id="cnt-room-maintenance">(0)</span></button>
+          </div>
+          <div id="rooms-grid-container" class="space-y-6"></div>
+        </section>
+
+        <!-- 3. BOOKINGS -->
+        <section id="tab-bookings" class="tab-panel hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <h3 class="text-sm font-bold text-slate-900">Đặt phòng trước</h3>
+              <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button type="button" data-booking-view="table" onclick="setBookingViewMode('table')" class="booking-view-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs">
+                  <i class="fa-solid fa-list mr-1"></i>Danh sách
+                </button>
+                <button type="button" data-booking-view="timeline" onclick="setBookingViewMode('timeline')" class="booking-view-btn px-3 py-1.5 rounded-lg text-slate-600">
+                  <i class="fa-solid fa-calendar-week mr-1"></i>Timeline
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="booking-timeline-controls" class="hidden flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-xs">
+                <button type="button" onclick="shiftBookingTimeline(-7)" class="px-2 py-1 hover:bg-slate-200 rounded-lg" title="Tuần trước"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" onclick="shiftBookingTimeline(0)" class="px-2.5 py-1 hover:bg-slate-200 rounded-lg font-semibold">Hôm nay</button>
+                <span id="booking-timeline-range" class="px-2 font-semibold text-slate-700 tabular-nums"></span>
+                <button type="button" onclick="shiftBookingTimeline(7)" class="px-2 py-1 hover:bg-slate-200 rounded-lg" title="Tuần sau"><i class="fa-solid fa-chevron-right"></i></button>
+                <select onchange="setBookingTimelineDays(this.value)" class="ml-1 px-2 py-1 border border-slate-200 rounded-lg bg-white text-xs font-semibold">
+                  <option value="7" selected>7 ngày</option>
+                  <option value="14">14 ngày</option>
+                </select>
+              </div>
+
+              <button type="button" onclick="openBookingModal()" class="px-4 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">
+                <i class="fa-solid fa-plus mr-1"></i>Thêm booking
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 px-1">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-amber-400 inline-block"></span>Chờ nhận</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-blue-600 inline-block"></span>Đã nhận phòng</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-rose-600 inline-block"></span>Trùng lịch</span>
+            <span class="text-slate-400">Nhấp ô trống để đặt trước • Nhấp thanh booking để xem chi tiết / nhận phòng</span>
+          </div>
+
+          <div id="bookings-table-wrap" class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Khách hàng</th>
+                    <th class="px-4 py-2.5">Liên hệ</th>
+                    <th class="px-4 py-2.5">Phòng</th>
+                    <th class="px-4 py-2.5">Nhận → Trả</th>
+                    <th class="px-4 py-2.5 text-right">Đặt cọc</th>
+                    <th class="px-4 py-2.5">Trạng thái</th>
+                    <th class="px-4 py-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="bookings-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="bookings-timeline-wrap" class="hidden bg-white rounded-2xl border border-slate-200/80 overflow-x-auto">
+            <div id="bookings-timeline-container" class="min-w-[820px]"></div>
+          </div>
+        </section>
+
+        <!-- 4. SERVICES -->
+        <section id="tab-services" class="tab-panel hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Dịch vụ & Minibar</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="downloadMinibarTemplate()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold">
+                <i class="fa-solid fa-download mr-1"></i>File mẫu Excel
+              </button>
+              <label class="cursor-pointer px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold">
+                <i class="fa-solid fa-file-excel mr-1"></i>Nhập Excel
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="handleMinibarExcelUpload(event)" class="hidden" />
+              </label>
+              <button onclick="openServiceModal()" class="px-4 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">
+                <i class="fa-solid fa-plus mr-1"></i>Thêm dịch vụ
+              </button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Tên dịch vụ</th>
+                    <th class="px-4 py-2.5">Danh mục</th>
+                    <th class="px-4 py-2.5">Đơn vị</th>
+                    <th class="px-4 py-2.5 text-right">Đơn giá</th>
+                    <th class="px-4 py-2.5 text-right">Tồn kho</th>
+                    <th class="px-4 py-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="services-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. GUESTS -->
+        <section id="tab-guests" class="tab-panel hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Danh sách khách hàng</h3>
+            <input id="guest-search" oninput="renderGuests()" placeholder="Tìm tên, SĐT, CCCD..." class="px-3 py-2 border border-slate-200 rounded-xl text-sm w-64" />
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Họ tên</th>
+                    <th class="px-4 py-2.5">Số điện thoại</th>
+                    <th class="px-4 py-2.5">CCCD / Passport</th>
+                    <th class="px-4 py-2.5 text-center">Số lần lưu trú</th>
+                    <th class="px-4 py-2.5 text-right">Tổng chi tiêu</th>
+                  </tr>
+                </thead>
+                <tbody id="guests-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. REPORTS -->
+        <section id="tab-reports" class="tab-panel hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <p id="report-summary" class="text-sm font-semibold text-slate-800"></p>
+            <button onclick="exportInvoicesCSV()" class="px-4 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">
+              <i class="fa-solid fa-file-csv mr-1"></i>Xuất CSV
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Mã HĐ</th>
+                    <th class="px-4 py-2.5">Phòng</th>
+                    <th class="px-4 py-2.5">Khách hàng</th>
+                    <th class="px-4 py-2.5">Thanh toán</th>
+                    <th class="px-4 py-2.5 text-right">Tiền phòng</th>
+                    <th class="px-4 py-2.5 text-right">Dịch vụ</th>
+                    <th class="px-4 py-2.5 text-right">Tổng cộng</th>
+                    <th class="px-4 py-2.5">Ngày trả</th>
+                    <th class="px-4 py-2.5 text-right">In</th>
+                  </tr>
+                </thead>
+                <tbody id="invoices-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. CASHFLOW -->
+        <section id="tab-cashflow" class="tab-panel hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Tổng Thu</p>
+              <p id="cf-total-in" class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">0 đ</p>
+              <p id="cf-count-in" class="text-xs text-slate-400 mt-1">0 phiếu thu</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Tổng Chi</p>
+              <p id="cf-total-out" class="text-xl font-bold text-rose-600 mt-1 tabular-nums">0 đ</p>
+              <p id="cf-count-out" class="text-xs text-slate-400 mt-1">0 phiếu chi</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <p class="text-xs text-slate-500">Tồn quỹ</p>
+              <p id="cf-balance" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0 đ</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="cf-filter-type" onchange="renderCashflow()" class="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="all">Tất cả phiếu</option>
+                <option value="in">Phiếu Thu</option>
+                <option value="out">Phiếu Chi</option>
+              </select>
+              <select id="cf-filter-method" onchange="renderCashflow()" class="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="all">Mọi hình thức</option>
+                <option value="cash">Tiền mặt</option>
+                <option value="transfer">Chuyển khoản</option>
+              </select>
+              <input id="cf-filter-from" type="date" onchange="renderCashflow()" class="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input id="cf-filter-to" type="date" onchange="renderCashflow()" class="px-3 py-2 border border-slate-200 rounded-xl" />
+              <button onclick="setCashflowPreset('today')" class="px-3 py-2 bg-slate-100 rounded-xl font-semibold">Hôm nay</button>
+              <button onclick="setCashflowPreset('month')" class="px-3 py-2 bg-slate-100 rounded-xl font-semibold">Tháng này</button>
+              <button onclick="resetCashflowFilter()" class="px-3 py-2 text-slate-500 hover:underline">Xóa lọc</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="exportCashflowCSV()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold">Xuất CSV</button>
+              <button onclick="openCashflowModal('in')" class="px-3.5 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">+ Phiếu Thu</button>
+              <button onclick="openCashflowModal('out')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold">+ Phiếu Chi</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Mã</th>
+                    <th class="px-4 py-2.5">Loại</th>
+                    <th class="px-4 py-2.5">Hạng mục / Ghi chú</th>
+                    <th class="px-4 py-2.5">Đối tượng</th>
+                    <th class="px-4 py-2.5">Hình thức</th>
+                    <th class="px-4 py-2.5 text-right">Số tiền</th>
+                    <th class="px-4 py-2.5">Thời gian</th>
+                    <th class="px-4 py-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="cashflow-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. INVENTORY -->
+        <section id="tab-inventory" class="tab-panel hidden space-y-4">
+          <!-- Giữ nguyên như bản gốc -->
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Tổng mặt hàng</p><p id="inv-total-items" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Sắp hết / Hết</p><p id="inv-low-items" class="text-xl font-bold text-rose-600 mt-1 tabular-nums">0</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Giá trị tồn kho</p><p id="inv-total-value" class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">0 đ</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Công nợ NCC</p><p id="inv-total-debt" class="text-xl font-bold text-amber-600 mt-1 tabular-nums">0 đ</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Nhà cung cấp</p><p id="inv-supplier-count" class="text-sm font-bold text-slate-800 mt-2">0 nhà cung cấp</p></div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <button data-inv-tab="stock" onclick="switchInvSubTab('stock')" class="inv-subtab-btn px-3.5 py-2 rounded-xl bg-[#059669] text-white">Tồn kho</button>
+              <button data-inv-tab="logs" onclick="switchInvSubTab('logs')" class="inv-subtab-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700">Lịch sử phiếu kho</button>
+              <button data-inv-tab="suppliers" onclick="switchInvSubTab('suppliers')" class="inv-subtab-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700">NCC & Công nợ</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openInventoryModal('in')" class="px-3.5 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">+ Nhập kho</button>
+              <button onclick="openInventoryModal('out')" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold">Xuất hủy</button>
+              <button onclick="openInventoryModal('adjust')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold">Kiểm kê</button>
+            </div>
+          </div>
+          <div id="inv-panel-stock" class="inv-subpanel space-y-3">
+            <div class="bg-white p-3 rounded-2xl border border-slate-200/80 flex flex-wrap items-center gap-3 text-xs">
+              <select id="inv-filter-cat" onchange="renderInventory()" class="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="all">Tất cả danh mục</option><option value="Minibar">Minibar</option><option value="Giặt ủi">Giặt ủi</option><option value="Đưa đón">Đưa đón</option><option value="Khác">Khác</option>
+              </select>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="inv-filter-low" type="checkbox" onchange="renderInventory()" class="rounded border-slate-300" />Chỉ hiện mặt hàng sắp hết / hết</label>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+              <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Mặt hàng</th><th class="px-4 py-2.5">Danh mục</th><th class="px-4 py-2.5">Đơn vị</th><th class="px-4 py-2.5 text-right">Đơn giá</th><th class="px-4 py-2.5 text-right">Tồn kho</th><th class="px-4 py-2.5 text-center">Trạng thái</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="inventory-table-body" class="divide-y divide-slate-100"></tbody></table></div>
+            </div>
+          </div>
+          <div id="inv-panel-logs" class="inv-subpanel hidden bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Thời gian</th><th class="px-4 py-2.5">Loại</th><th class="px-4 py-2.5">Mặt hàng</th><th class="px-4 py-2.5">NCC</th><th class="px-4 py-2.5 text-right">Biến động</th><th class="px-4 py-2.5 text-right">Tồn sau</th><th class="px-4 py-2.5">Ghi chú</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="inventory-logs-body" class="divide-y divide-slate-100"></tbody></table></div>
+          </div>
+          <div id="inv-panel-suppliers" class="inv-subpanel hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <input id="supplier-search" oninput="renderSuppliers()" placeholder="Tìm NCC, SĐT..." class="px-3 py-2 border border-slate-200 rounded-xl w-56" />
+                <label class="flex items-center gap-1.5 cursor-pointer"><input id="supplier-filter-debt" type="checkbox" onchange="renderSuppliers()" class="rounded border-slate-300" />Chỉ hiện NCC còn nợ</label>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="exportSuppliersCSV()" class="px-3 py-2 bg-slate-100 rounded-xl text-xs font-semibold">Xuất CSV</button>
+                <button onclick="openSupplierModal()" class="px-3.5 py-2 bg-[#059669] text-white rounded-xl text-xs font-semibold">+ Thêm NCC</button>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Nhà cung cấp</th><th class="px-4 py-2.5">SĐT</th><th class="px-4 py-2.5">Địa chỉ / Ghi chú</th><th class="px-4 py-2.5 text-right">Công nợ</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="suppliers-table-body" class="divide-y divide-slate-100"></tbody></table></div></div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden"><div class="px-4 py-2.5 border-b border-slate-100 text-xs font-bold text-slate-700 uppercase">Lịch sử trả nợ NCC</div><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Thời gian</th><th class="px-4 py-2.5">NCC</th><th class="px-4 py-2.5">Hình thức</th><th class="px-4 py-2.5 text-right">Số tiền trả</th><th class="px-4 py-2.5 text-right">Nợ còn lại</th><th class="px-4 py-2.5">Ghi chú</th><th class="px-4 py-2.5">Người lập</th></tr></thead><tbody id="supplier-payments-body" class="divide-y divide-slate-100"></tbody></table></div></div>
+          </div>
+        </section>
+
+        <!-- 9. SETTINGS -->
+        <section id="tab-settings" class="tab-panel hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Thông tin & Giờ chuẩn khách sạn</h3>
+              <button onclick="seedSampleData()" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold">Khởi tạo dữ liệu mẫu</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+              <div><label class="block text-xs text-slate-600 mb-1">Tên khách sạn</label><input id="set-hotel-name" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label class="block text-xs text-slate-600 mb-1">Địa chỉ</label><input id="set-hotel-address" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label class="block text-xs text-slate-600 mb-1">Hotline</label><input id="set-hotel-phone" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><label class="block text-xs text-slate-600 mb-1">Giờ nhận phòng mặc định (Check-in)</label><input id="set-check-in-time" type="time" value="14:00" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label class="block text-xs text-slate-600 mb-1">Giờ trả phòng mặc định (Check-out)</label><input id="set-check-out-time" type="time" value="12:00" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="saveHotelSettingsWithTimes()" class="px-5 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Lưu cài đặt</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Danh sách phòng</h3>
+              <div class="flex items-center gap-2">
+                <button onclick="openBulkRoomModal()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold">Tạo nhanh nhiều phòng</button>
+                <button onclick="openRoomEditModal()" class="px-3.5 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">+ Thêm phòng</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Số phòng</th><th class="px-4 py-2.5">Tầng</th><th class="px-4 py-2.5">Hạng phòng</th><th class="px-4 py-2.5 text-right">Giá giờ</th><th class="px-4 py-2.5 text-right">Qua đêm</th><th class="px-4 py-2.5 text-right">Giá ngày</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="settings-rooms-body" class="divide-y divide-slate-100"></tbody></table></div>
+          </div>
+        </section>
+
+        <!-- 10. STAFF -->
+        <section id="tab-staff" class="tab-panel hidden space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Tổng nhân viên</p><p id="staff-total-cnt" class="text-xl font-bold mt-1">0</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Đang hoạt động</p><p id="staff-active-cnt" class="text-xl font-bold text-emerald-700 mt-1">0</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Quản trị / Quản lý</p><p id="staff-mgr-cnt" class="text-xl font-bold text-blue-700 mt-1">0</p></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80"><p class="text-xs text-slate-500">Lễ tân / Buồng phòng</p><p id="staff-ops-cnt" class="text-xl font-bold text-amber-600 mt-1">0</p></div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <select id="staff-filter-role" onchange="renderStaff()" class="px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"><option value="all">Tất cả vai trò</option><option value="admin">Admin</option><option value="manager">Quản lý</option><option value="receptionist">Lễ tân</option><option value="housekeeping">Buồng phòng</option></select>
+            <button onclick="openStaffModal()" class="px-4 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">+ Thêm nhân viên</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Họ tên</th><th class="px-4 py-2.5">Tài khoản</th><th class="px-4 py-2.5">SĐT</th><th class="px-4 py-2.5">Vai trò</th><th class="px-4 py-2.5">Quyền</th><th class="px-4 py-2.5 text-center">Trạng thái</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="staff-table-body" class="divide-y divide-slate-100"></tbody></table></div></div>
+        </section>
+
+        <!-- 11. AI CHATBOT -->
+        <section id="tab-ai-chatbot" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <form id="ai-config-form" onsubmit="saveAiConfig(event)" class="xl:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 space-y-4 text-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div><h3 class="text-sm font-bold text-slate-900">Cấu hình Chatbox AI Lễ tân</h3><p class="text-xs text-slate-500">Tư vấn phòng trống, gửi ảnh phòng, chốt phòng & xuất VietQR cọc</p></div>
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 cursor-pointer"><input type="checkbox" name="enabled" checked class="rounded border-slate-300 text-[#059669]" />Bật Chatbox AI</label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div><label class="block text-xs text-slate-600 mb-1">Nhà cung cấp AI</label><select name="provider" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white"><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select></div>
+                <div><label class="block text-xs text-slate-600 mb-1">Model</label><input name="model" placeholder="gemini-2.5-flash" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+                <div><label class="block text-xs text-slate-600 mb-1">Tỷ lệ cọc mặc định (%)</label><input name="depositPercent" type="number" min="0" max="100" value="30" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              </div>
+              <div><label class="block text-xs text-slate-600 mb-1">API Key</label><input name="apiKey" type="password" placeholder="AIza... hoặc sk-..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div><label class="block text-xs text-slate-600 mb-1">Ngân hàng (VietQR)</label><input name="bankId" placeholder="MB, VCB, TCB..." class="w-full px-3 py-2 border border-slate-200 rounded-xl uppercase" /></div>
+                <div><label class="block text-xs text-slate-600 mb-1">Số tài khoản</label><input name="accountNo" placeholder="0972023222" class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+                <div><label class="block text-xs text-slate-600 mb-1">Chủ tài khoản</label><input name="accountName" placeholder="TRAN VAN BAO" class="w-full px-3 py-2 border border-slate-200 rounded-xl uppercase" /></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="block text-xs text-slate-600 mb-1">Telegram Bot Token</label><input name="telegramToken" type="password" placeholder="123456:ABC..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+                <div><label class="block text-xs text-slate-600 mb-1">Telegram Chat ID</label><input name="telegramChatId" placeholder="-100..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              </div>
+              <div><label class="block text-xs text-slate-600 mb-1">System Prompt</label><textarea name="systemPrompt" rows="3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"></textarea></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer"><input type="checkbox" name="autoSendPhotos" checked class="rounded border-slate-300" />Tự động đính kèm thẻ ảnh phòng trống khi tư vấn</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="testAiTelegramAlert()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"><i class="fa-brands fa-telegram mr-1"></i>Test Telegram</button>
+                  <button type="submit" class="px-5 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Lưu cấu hình AI</button>
+                </div>
+              </div>
+            </form>
+            <div class="bg-white rounded-2xl border border-slate-200/80 flex flex-col overflow-hidden h-[520px]">
+              <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">Chat thử nghiệm</h3><button type="button" onclick="openAiQuickLockModal()" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold">+ Chốt phòng QR</button></div>
+              <div id="ai-preview-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+              <form onsubmit="sendAiTestMessage(event)" class="p-3 border-t border-slate-100 flex gap-2"><input id="ai-test-input" placeholder="Nhập câu hỏi của khách..." class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs" /><button type="submit" class="px-4 py-2 bg-[#059669] hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold"><i class="fa-solid fa-paper-plane"></i></button></form>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100"><h3 class="text-sm font-bold text-slate-900">Phiên hội thoại AI gần đây</h3></div>
+            <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-2.5">Khách hàng</th><th class="px-4 py-2.5">Phòng</th><th class="px-4 py-2.5">Trạng thái</th><th class="px-4 py-2.5">Cập nhật</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr></thead><tbody id="ai-sessions-body" class="divide-y divide-slate-100"></tbody></table></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Template block hình thức cọc dùng chung cho modal Đặt phòng -->
+  <template id="deposit-method-field-tpl">
+    <div id="pms-deposit-method-wrap" class="mt-3">
+      <label class="block text-xs font-semibold text-slate-600 mb-1">Hình thức cọc</label>
+      <select name="depositMethod" id="pms-deposit-method" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
+        <option value="cash">Tiền mặt</option>
+        <option value="transfer">Chuyển khoản</option>
+      </select>
+      <p class="text-[11px] text-slate-400 mt-1">Khi nhập tiền cọc &gt; 0, hệ thống tự tạo phiếu thu cọc (PTC-...); lúc nhận phòng sẽ chuyển về phòng và tự trừ khi thanh toán.</p>
+    </div>
+  </template>
+
+  <!-- Modal -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-bold text-slate-900"></h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Print area -->
+  <div id="print-area" class="hidden print:block text-slate-900"></div>
+
+  <!-- Toast -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+  <script type="module">
+    import "./admin.js";
+    import { getDatabase, ref, get, push, set, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const db = getDatabase();
+
+    window.saveHotelSettingsWithTimes = async () => {
+      const checkInTime = document.getElementById("set-check-in-time")?.value || "14:00";
+      const checkOutTime = document.getElementById("set-check-out-time")?.value || "12:00";
+      await update(ref(db, "pms/settings"), { checkInTime, checkOutTime });
+      await window.saveHotelSettings();
+    };
+
+    // Tự động gắn select Hình thức cọc vào form Đặt phòng khi modal mở
+    const modalBody = document.getElementById("modal-body");
+    const tpl = document.getElementById("deposit-method-field-tpl");
+    const observer = new MutationObserver(() => {
+      const form = modalBody?.querySelector("form");
+      const depositInput = form?.querySelector('input[name*="deposit" i], #depositAmount');
+      if (form && depositInput && !form.querySelector("#pms-deposit-method-wrap")) {
+        const clone = tpl.content.cloneNode(true);
+        depositInput.closest("div")?.after(clone);
+      }
+    });
+    if (modalBody) observer.observe(modalBody, { childList: true, subtree: true });
+
+    // Helper 1: Tạo phiếu thu cọc khi đặt phòng
+    window.pmsCreateDepositReceipt = async ({ bookingId, roomId, roomNumber, guestName, amount, method }) => {
+      const amt = Math.max(0, Number(amount || 0));
+      if (amt <= 0) return null;
+      const normalizedMethod = method === "transfer" ? "transfer" : "cash";
+      const code = `PTC-${Date.now().toString().slice(-6)}`;
+      const receiptRef = push(ref(db, "pms/receipts"));
+      const cashflowRef = push(ref(db, "pms/cashflow"));
+
+      const payload = {
+        code,
+        type: "deposit",
+        direction: "in",
+        bookingId: bookingId || null,
+        roomId: roomId || null,
+        roomNumber: roomNumber || "",
+        party: guestName || "Khách đặt phòng",
+        method: normalizedMethod,
+        amount: amt,
+        status: "collected_booking",
+        note: `Phiếu thu cọc đặt phòng ${roomNumber || roomId || ""} (${normalizedMethod === "transfer" ? "Chuyển khoản" : "Tiền mặt"})`,
+        createdAt: serverTimestamp(),
+      };
+
+      await Promise.all([
+        set(receiptRef, payload),
+        set(cashflowRef, {
+          code,
+          type: "in",
+          source: "deposit",
+          receiptId: receiptRef.key,
+          bookingId: bookingId || null,
+          roomId: roomId || null,
+          category: "Tiền cọc đặt phòng",
+          party: guestName || "Khách đặt phòng",
+          method: normalizedMethod,
+          amount: amt,
+          note: payload.note,
+          createdAt: serverTimestamp(),
+        }),
+      ]);
+
+      return { receiptId: receiptRef.key, code, method: normalizedMethod, amount: amt };
+    };
+
+    // Helper 2: Nhận phòng -> chuyển tiền cọc về phòng
+    window.pmsCheckInBooking = async (bookingId) => {
+      const snap = await get(ref(db, `pms/bookings/${bookingId}`));
+      if (!snap.exists()) throw new Error("Không tìm thấy đặt phòng");
+      const b = snap.val();
+      const depositAmount = Number(b.depositAmount || 0);
+      const updates = {
+        [`pms/bookings/${bookingId}/status`]: "checked_in",
+        [`pms/bookings/${bookingId}/checkedInAt`]: serverTimestamp(),
+        [`pms/rooms/${b.roomId}/status`]: "occupied",
+        [`pms/rooms/${b.roomId}/activeBookingId`]: bookingId,
+      };
+      if (depositAmount > 0 && !b.depositTransferredToRoom) {
+        updates[`pms/bookings/${bookingId}/depositTransferredToRoom`] = true;
+        updates[`pms/rooms/${b.roomId}/depositAmount`] = depositAmount;
+        updates[`pms/rooms/${b.roomId}/depositMethod`] = b.depositMethod || "cash";
+        updates[`pms/rooms/${b.roomId}/depositReceiptId`] = b.depositReceiptId || null;
+        updates[`pms/rooms/${b.roomId}/depositDeducted`] = false;
+        if (b.depositReceiptId) {
+          updates[`pms/receipts/${b.depositReceiptId}/status`] = "transferred_to_room";
+          updates[`pms/receipts/${b.depositReceiptId}/transferredAt`] = serverTimestamp();
+        }
+      }
+      await update(ref(db), updates);
+    };
+
+    // Helper 3: Thanh toán -> tự trừ cọc nếu có (chỉ 1 lần)
+    window.pmsComputeSettlement = (room, booking, roomCharge = 0, serviceCharge = 0) => {
+      const subtotal = Math.max(0, Number(roomCharge || 0)) + Math.max(0, Number(serviceCharge || 0));
+      const alreadyDeducted = Boolean(room?.depositDeducted || booking?.depositDeducted);
+      const rawDeposit = alreadyDeducted ? 0 : Math.max(0, Number(room?.depositAmount ?? booking?.depositAmount ?? 0));
+      const depositDeducted = Math.min(subtotal, rawDeposit);
+      const finalPayable = Math.max(0, subtotal - depositDeducted);
+      const refundDeposit = Math.max(0, rawDeposit - depositDeducted);
+      return { subtotal, rawDeposit, depositDeducted, finalPayable, refundDeposit };
+    };
+  </script>
+</body>
+</html>
